@@ -1,6 +1,6 @@
 # model3d-ai-agent
 
-![model3d-ai-agent banner](assets/banner.jpg)
+
 
 <img width="1344" height="756" alt="Gemini_Generated_Image (1)" src="https://github.com/user-attachments/assets/a2e2fe84-8acd-4246-acc9-ed0314f247e6" />
 
