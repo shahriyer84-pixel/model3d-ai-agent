@@ -2,6 +2,9 @@
 
 ![model3d-ai-agent banner](assets/banner.jpg)
 
+<img width="1344" height="756" alt="Gemini_Generated_Image (1)" src="https://github.com/user-attachments/assets/a2e2fe84-8acd-4246-acc9-ed0314f247e6" />
+
+
 A lightweight, extensible AI agent that **plans → generates → validates → auto-repairs → exports** 3D models (`.obj`, ASCII `.stl`, `.glb`, `.gltf`, and JSON metadata) from text prompts. Works completely offline with zero runtime dependencies, and includes optional OpenAI-compatible LLM planning, a **stdio MCP server**, a **FastAPI endpoint**, and cloud adapters for Meshy and Tripo.
 
 ## Features
