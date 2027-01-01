@@ -5,6 +5,7 @@ Lightweight Python AI agent that plans, generates, validates, auto-repairs, and 
 
 <img width="1344" height="756" alt="Gemini_Generated_Image (1)" src="https://github.com/user-attachments/assets/f9db5027-6835-4663-b0fe-5da799c1ae67" />
 
+
 **model3d-ai-agent** is an open-source, lightweight Python AI agent that turns text prompts into validated, normalized 3D models through an autonomous **plan → generate → validate → auto-repair → export** pipeline. It runs completely offline on the Python 3.9+ standard library with zero required runtime dependencies, and cleanly extends to LLMs, cloud 3D APIs, MCP clients, and HTTP services.
 
 ### Key Capabilities
