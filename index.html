@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>model3d-ai-agent · Local OBJ / STL Previewer</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1419;
+      --panel: #182028;
+      --border: #2a3644;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #3fb950;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    header {
+      padding: 12px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    h1 { font-size: 16px; margin: 0; font-weight: 600; }
+    .controls { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); }
+    input[type="file"] { color: var(--text); font-size: 13px; }
+    button {
+      background: #238636;
+      color: #fff;
+      border: 0;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    main { position: relative; flex: 1; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    .hud {
+      position: absolute;
+      left: 16px;
+      bottom: 16px;
+      background: rgba(24, 32, 40, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>model3d-ai-agent · Previewer</h1>
+    <div class="controls">
+      <input id="fileInput" type="file" accept=".obj,.stl" />
+      <button id="toggleMode" type="button">Wireframe / Shaded</button>
+      <button id="resetBtn" type="button">Reset View</button>
+    </div>
+  </header>
+  <main>
+    <canvas id="canvas"></canvas>
+    <div class="hud" id="hud">Drop an .obj or ASCII .stl file, or pick one above. Drag to orbit, scroll to zoom.</div>
+  </main>
+  <script>
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const hud = document.getElementById("hud");
+    let mesh = { verts: [], faces: [] };
+    let yaw = 0.7, pitch = 0.35, zoom = 1.0, shaded = true;
+    let dragging = false, lastX = 0, lastY = 0;
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = canvas.clientWidth * dpr;
+      canvas.height = canvas.clientHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      render();
+    }
+    window.addEventListener("resize", resize);
+
+    function parseOBJ(text) {
+      const verts = [], faces = [];
+      for (const line of text.split(/\r?\n/)) {
+        const parts = line.trim().split(/\s+/);
+        if (parts[0] === "v") verts.push([+parts[1], +parts[2], +parts[3]]);
+        else if (parts[0] === "f") {
+          const idx = parts.slice(1).map(p => parseInt(p.split("/")[0], 10) - 1);
+          for (let i = 1; i + 1 < idx.length; i++) faces.push([idx[0], idx[i], idx[i + 1]]);
+        }
+      }
+      return { verts, faces };
+    }
+
+    function parseASCIISTL(text) {
+      const verts = [], faces = [];
+      const re = /vertex\s+([-+eE0-9.]+)\s+([-+eE0-9.]+)\s+([-+eE0-9.]+)/g;
+      let m;
+      while ((m = re.exec(text)) !== null) verts.push([+m[1], +m[2], +m[3]]);
+      for (let i = 0; i + 2 < verts.length; i += 3) faces.push([i, i + 1, i + 2]);
+      return { verts, faces };
+    }
+
+    function loadFile(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const content = String(reader.result || "");
+        mesh = file.name.toLowerCase().endsWith(".stl") ? parseASCIISTL(content) : parseOBJ(content);
+        hud.textContent = `${file.name} · ${mesh.verts.length} vertices · ${mesh.faces.length} triangles`;
+        render();
+      };
+      reader.readAsText(file);
+    }
+
+    document.getElementById("fileInput").addEventListener("change", e => {
+      if (e.target.files[0]) loadFile(e.target.files[0]);
+    });
+    document.getElementById("toggleMode").addEventListener("click", () => { shaded = !shaded; render(); });
+    document.getElementById("resetBtn").addEventListener("click", () => { yaw = 0.7; pitch = 0.35; zoom = 1.0; render(); });
+
+    canvas.addEventListener("dragover", e => e.preventDefault());
+    canvas.addEventListener("drop", e => {
+      e.preventDefault();
+      if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+    });
+    canvas.addEventListener("pointerdown", e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener("pointerup", () => { dragging = false; });
+    window.addEventListener("pointermove", e => {
+      if (!dragging) return;
+      yaw += (e.clientX - lastX) * 0.008;
+      pitch = Math.max(-1.4, Math.min(1.4, pitch + (e.clientY - lastY) * 0.008));
+      lastX = e.clientX; lastY = e.clientY;
+      render();
+    });
+    canvas.addEventListener("wheel", e => {
+      e.preventDefault();
+      zoom = Math.max(0.3, Math.min(5.0, zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+      render();
+    }, { passive: false });
+
+    function project(v, cx, cy, scale, mid) {
+      let x = v[0] - mid[0], y = v[1] - mid[1], z = v[2] - mid[2];
+      const cyw = Math.cos(yaw), syw = Math.sin(yaw);
+      let nx = x * cyw + z * syw, nz = -x * syw + z * cyw;
+      const cpt = Math.cos(pitch), spt = Math.sin(pitch);
+      let ny = y * cpt - nz * spt;
+      nz = y * spt + nz * cpt;
+      const dist = 4.2;
+      const p = dist / (dist + nz);
+      return [cx + nx * scale * p, cy - ny * scale * p, nz];
+    }
+
+    function render() {
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      ctx.clearRect(0, 0, w, h);
+      if (!mesh.verts.length) return;
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const [x, y, z] of mesh.verts) {
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+      }
+      const mid = [(minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2];
+      const maxDim = Math.max(maxX - minX, maxY - minY, maxZ - minZ, 1e-3);
+      const scale = (Math.min(w, h) * 0.58 * zoom) / maxDim;
+      const pts = mesh.verts.map(v => project(v, w / 2, h / 2, scale, mid));
+
+      const tris = mesh.faces.map(([a, b, c]) => {
+        const pa = pts[a], pb = pts[b], pc = pts[c];
+        return { pa, pb, pc, z: (pa[2] + pb[2] + pc[2]) / 3 };
+      }).sort((t1, t2) => t2.z - t1.z);
+
+      for (const { pa, pb, pc } of tris) {
+        ctx.beginPath();
+        ctx.moveTo(pa[0], pa[1]);
+        ctx.lineTo(pb[0], pb[1]);
+        ctx.lineTo(pc[0], pc[1]);
+        ctx.closePath();
+        if (shaded) {
+          const ux = pb[0] - pa[0], uy = pb[1] - pa[1];
+          const vx = pc[0] - pa[0], vy = pc[1] - pa[1];
+          const shade = Math.max(0.2, Math.min(0.95, 0.5 + (ux * vy - uy * vx) / 5000));
+          const g = Math.round(90 + shade * 120);
+          ctx.fillStyle = `rgb(${Math.round(g * 0.45)}, ${g}, ${Math.round(g * 0.65)})`;
+          ctx.fill();
+          ctx.strokeStyle = "rgba(15, 20, 25, 0.35)";
+          ctx.lineWidth = 0.6;
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = "#3fb950";
+          ctx.lineWidth = 0.7;
+          ctx.stroke();
+        }
+      }
+    }
+
+    resize();
+  </script>
+</body>
+</html>

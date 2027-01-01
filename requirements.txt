@@ -1,0 +1,4 @@
+# Zero runtime dependencies required (pure Python 3.9+ standard library).
+# Optional developer tools:
+# pytest>=8.0
+# ruff>=0.6
